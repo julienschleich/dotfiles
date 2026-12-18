@@ -1,0 +1,12 @@
+# ~/.zprofile — géré par chezmoi
+
+if [[ $OSTYPE == darwin* ]]; then
+  # Python 3.12 (python.org)
+  [[ -d /Library/Frameworks/Python.framework/Versions/3.12/bin ]] && \
+    PATH="/Library/Frameworks/Python.framework/Versions/3.12/bin:${PATH}"
+
+  # OrbStack
+  source ~/.orbstack/shell/init.zsh 2>/dev/null || :
+fi
+
+export PATH="$HOME/.local/bin:$PATH"

@@ -1,0 +1,111 @@
+# ~/.zshrc — géré par chezmoi (ne pas éditer ici : `chezmoi edit ~/.zshrc`)
+# Fonctionne sur macOS et Linux (Raspberry Pi, serveurs).
+
+# ---- Powerlevel10k instant prompt (doit rester tout en haut) ----
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+# ---- PATH ----
+typeset -U path  # pas de doublons
+if [[ $OSTYPE == darwin* ]]; then
+  [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
+  path=($HOME/Library/Python/3.11/bin $path $HOME/.lmstudio/bin)
+fi
+path=($HOME/.local/bin $HOME/.fzf/bin $HOME/.atuin/bin $path)
+
+# ---- direnv ----
+[[ -f $HOME/.config/direnv/init.sh ]] && . $HOME/.config/direnv/init.sh
+
+# ---- Complétion ----
+autoload -U compinit
+compinit
+setopt COMPLETE_IN_WORD
+
+# ---- Historique ----
+HISTSIZE=50000
+SAVEHIST=50000
+setopt APPEND_HISTORY INC_APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS NO_BEEP
+
+bindkey "^[[1;3C" forward-word
+bindkey "^[[1;3D" backward-word
+
+# ---- Git ----
+alias gco="git checkout"
+alias gl="git pull"
+alias gp="git push"
+alias gc="git commit"
+
+# ---- Prompt : Powerlevel10k ----
+[[ -r ~/powerlevel10k/powerlevel10k.zsh-theme ]] && source ~/powerlevel10k/powerlevel10k.zsh-theme
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+
+# ---- Locale ----
+export LC_ALL=en_US.UTF-8
+export LANG=en_US.UTF-8
+
+# ---- Couleurs + ls moderne ----
+export CLICOLOR=1
+(( $+commands[vivid] )) && export LS_COLORS="$(vivid generate dracula)"
+if (( $+commands[eza] )); then
+  alias ll="eza -la --icons --group-directories-first"
+  alias ls="eza --icons"
+  alias lt="eza --tree --icons --level=2"
+fi
+
+# ---- Remplaçants modernes (Debian nomme bat/fd « batcat »/« fdfind ») ----
+_bat=${commands[bat]:-$commands[batcat]}
+_fd=${commands[fd]:-$commands[fdfind]}
+[[ -n $_bat ]] && alias cat="${_bat:t} --paging=never" && alias bat="${_bat:t}"
+[[ -n $_fd  ]] && alias find="${_fd:t}" && alias fd="${_fd:t}"
+(( $+commands[rg] )) && alias grep="rg"
+unset _bat _fd
+
+# ---- Plugins zsh (Homebrew sur Mac, apt sur Linux) ----
+_zplug() {
+  local f
+  for f in ${HOMEBREW_PREFIX:-/opt/homebrew}/share/$1/$1.zsh /usr/share/$1/$1.zsh /usr/local/share/$1/$1.zsh; do
+    [[ -r $f ]] && { source $f; return; }
+  done
+}
+_zplug zsh-autosuggestions
+
+# ---- fzf (Ctrl+T, Alt+C) ----
+if (( $+commands[fzf] )); then
+  source <(fzf --zsh 2>/dev/null) 2>/dev/null
+fi
+
+_zplug zsh-syntax-highlighting
+unfunction _zplug
+
+# ---- zoxide : cd intelligent ----
+if (( $+commands[zoxide] )); then
+  eval "$(zoxide init zsh)"
+  alias cd="z"
+fi
+
+# ---- atuin : historique (Ctrl+R) — chargé après fzf pour garder Ctrl+R ----
+(( $+commands[atuin] )) && eval "$(atuin init zsh)"
+
+# ---- Spécifique Mac ----
+if [[ $OSTYPE == darwin* ]]; then
+  export PASSWORD_STORE_DIR=$HOME/work/hpc-git/password-repo
+  export PASSWORD_STORE_SIGNING_KEY=62C5D78FE715CF7CA974B5AF37183CEF550DF40B
+
+  for _f in /opt/homebrew/opt/chruby/share/chruby /usr/local/opt/chruby/share/chruby; do
+    if [[ -r $_f/chruby.sh ]]; then
+      source $_f/chruby.sh; source $_f/auto.sh
+      chruby ruby-3.1.3 2>/dev/null
+      break
+    fi
+  done
+  unset _f
+fi
+
+# ---- nvm (si installé) ----
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+
+# ---- Réglages propres à une machine / secrets (non versionné) ----
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
